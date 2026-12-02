@@ -5,7 +5,7 @@ the same steps. Do the basic setup first and prove it, then add one feature at a
 
 ## For the agent
 
-- Read each repo's `README.md` before changing anything in it.
+- Read each repo's `README.md` before changing its code or config; running its read-only checks first is fine.
 - Ask the owner what the steps below say to ask. Do not guess screens, hardware or file locations.
 - Change only `config.toml` files (git-ignored). Put only the settings that differ from
   `config.example.toml`. Lists replace the default list as a whole.
@@ -40,7 +40,7 @@ step 1, and "Adding features" below); the owner does not.
 ## Requirements
 
 Windows, GSPro 4.x, Git, and Python 3.11 or later. The session launcher runs the `python` found on
-`PATH`, so install packages into that one. The basic setup needs no packages.
+`PATH`, so install packages into that one. A path under `WindowsApps` is the Python installed from the Microsoft Store: that is fine if `python --version` shows 3.11 or later and `pip` works. The basic setup needs no packages.
 
 ```powershell
 python --version
@@ -54,7 +54,8 @@ is not the Python you meant (for example, a different install than the one you t
 ## Basic setup
 
 1. **Get the code.** Check Git is installed (`git --version`). This repo was probably cloned already,
-   so its parent folder is the one to use. Tell the owner that folder and ask before cloning. Then,
+   so its parent folder is the one to use. Tell the owner that folder and ask before cloning the
+   other repos, even if the owner's request already covered this one. Then,
    from that parent folder, clone each of the other basic repos that is not there yet, from the same
    GitHub account as this one and keeping their names:
 
@@ -78,7 +79,7 @@ is not the Python you meant (for example, a different install than the one you t
    **Optional, and the safest first look:** see a working scoreboard before GSPro is involved.
    `python tests/run_fixtures.py --demo` builds a demo database and prints the PowerShell commands that
    serve it (the API on port 7496, the pages on 7495). Run them in two windows and open
-   `http://localhost:7495/history`. Stop each with Ctrl+C. It touches nothing of GSPro's or yours.
+   `http://localhost:7495/history`. Stop each with Ctrl+C. It touches nothing of GSPro's or yours: it writes only to `local/demo` in this repo (git-ignored).
 
 3. **Find the course folder.** Ask the owner to load any course in GSPro once. Then:
 
@@ -86,6 +87,8 @@ is not the Python you meant (for example, a different install than the one you t
    Select-String -Path "$env:USERPROFILE\AppData\LocalLow\GSPro\GSPro\Player.log" -Pattern "Loading Course file" | Select-Object -Last 1
    ```
 
+   If it finds no line, GSPro has not loaded a course since it started: ask the owner to load one and
+   try again. If `Player.log` is missing, the folder is not there: ask where GSPro keeps it.
    The line names a `.gkd` file inside the course's own folder, for example
    `D:\GSpro_Courses/mycourse/mycourse.gkd` (GSPro mixes `\` and `/`). The course folder is the folder
    that holds the course's own folder: `D:\GSpro_Courses` in that example. If it is not the
@@ -104,6 +107,7 @@ is not the Python you meant (for example, a different install than the one you t
 
    A line that does not say `ok` names the missing script or folder: the repos are not side by side
    with their original names, or a path in `config.toml` is wrong. Fix that, then run it again.
+   `ok` means the script is there; it does not check the course folder (step 3) or that GSPro runs.
 
 5. Start the session (from `bay-ops`). It starts the services and the health panel, then opens the
    scoreboard in Chrome (the path is `[paths] chrome` in `bay-ops\config.example.toml`; without Chrome
@@ -148,7 +152,8 @@ it on:** what is not captured live is gone.
 
 Ask: which screen GSPro is on and its resolution; the GPU's make; where ffmpeg is.
 
-1. In `bay-tv\config.toml`: `[screen] gspro_size`, `[paths] ffmpeg` if it is not on `PATH`, and for
+1. Copy `bay-tv\config.example.toml` to `config.toml` if there is none, and keep only the settings
+   that differ. In it: `[screen] gspro_size` (width and height, as `[2880, 2160]`), `[paths] ffmpeg` if it is not on `PATH`, and for
    AMD or Intel the `[tv] encoder_args` shown in the example (both untested). A larger size or frame
    rate may need another `level` and matching `codec`.
 2. Prove: open `http://localhost:7485/tv` while GSPro is up; the picture moves.
