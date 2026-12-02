@@ -1,0 +1,8 @@
+# Store text with LF; check out with the platform's line endings.
+* text=auto
+# cmd.exe misreads labels and GOTO in batch files with LF endings.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# Fixture data and images are bytes.
+*.gz binary
+*.png binary

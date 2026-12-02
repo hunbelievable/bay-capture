@@ -1,0 +1,103 @@
+# GSPro data platform -- settings for one simulator.
+#
+# This file is the documented defaults and is committed. Do not edit it for your
+# own sim: copy it to config.toml (git-ignored) and change what differs. Anything
+# you leave out of config.toml falls back to the value here.
+#
+#   python sim_config.py      shows which files are in effect and the merged result
+#
+# Screen positions below are worked examples: GSPro on a 2880x2160 monitor, with regions and
+# character templates for 2880x2160 and 3840x2160. Yours may differ -- each section says how
+# to measure them, and SETUP.md walks through it.
+#
+# Paths: ~ and %VARS% are expanded; relative paths are from the project root.
+# Use single quotes for Windows paths so backslashes are taken literally.
+
+
+[paths]
+# GSPro's per-user data folder: output_log.txt / Player.log, GSPro.db,
+# currentRound.dat and Settings.vgs all live here.
+gspro_data = '~/AppData/LocalLow/GSPro/GSPro'
+# Installed courses (par from .gspcrse.csv / coursedetails.txt, geometry from .GKD).
+gspro_courses = 'C:\GSProV1\Core\GSP\Courses'
+# Our database. Everything we capture lands here; it is never committed.
+db = 'mcp/gspro.sqlite'
+# Wireshark's capture tools, only used by the optional wire collector.
+tshark = 'C:\Program Files\Wireshark\tshark.exe'
+dumpcap = 'C:\Program Files\Wireshark\dumpcap.exe'
+# Raw archive of the launch-monitor link. Replaced each time wire_collector starts.
+wire_pcap = 'mcp/wire_capture.pcapng'
+
+
+[ports]
+api = 7480           # the data API the dashboard pages read: /api/*
+scoreboard = 7485    # bay-scoreboard: the dashboard pages (sibling repo; keep equal to its [server] port)
+ops = 7481           # session health panel (bay-ops, sibling repo)
+ipad = 7484          # bay-remote: the iPad remote page (sibling repo; keep equal to its [server] port).
+                     # Its WebSocket (default 8765) is its own business: the page learns it from /config.
+tv = 7482            # bay-tv: the TV tab's picture (sibling repo; keep equal to its [server] port)
+floor = 7483         # bay-floor: the floor projection page and its settings (sibling repo; same rule)
+open_connect = 59002 # GSPconnect's Open Connect port on the loopback (921 is the documented default)
+
+
+# Which services run, the session profiles, the browser windows and the start-of-session
+# checklist are bay-ops's settings now (..\bay-ops\config.toml). It reads this file too, for
+# the ports, the database and GSPro's log folder it checks.
+
+
+[launch_monitor]
+# The launcher process the health panel checks for, and the name it shows.
+# Only used when "wire" is enabled.
+name = "Uneekor launcher"
+process = "uneekorlauncher.exe"
+# Npcap's loopback adapter, by name (tshark -D indices shift between boots).
+capture_interface = '\Device\NPF_Loopback'
+
+
+[screen]
+# GSPro's monitor is found by its size everywhere (screen indices reshuffle
+# between boots), so it must be the only monitor at this resolution.
+gspro_size = [2880, 2160]
+# GSPro's window title, for keystrokes and the CPU-fallback screen grab.
+gspro_window_title = "GSPro"
+
+
+[hud]
+# mcp/hud_collector.py captures what GSPro shows on screen but never writes
+# anywhere: the ball-lie slope (UP/RIGHT) and the wind banner. The projector
+# reads the strips (mcp/hud_read.py) into hud_readings and shot_conditions.
+#
+# GSPro is found by its window, so it may run at more than one size (say 4:3
+# for play, 16:9 while recording): give regions for each size it runs at, in
+# pixels of GSPro's client area, under [hud.regions."WIDTHxHEIGHT"]. At a size
+# with none, nothing is captured. To measure them, with the panel showing:
+#   python mcp/hud_collector.py --snapshot lie_and_wind
+# saves the whole screen to local/hud_snapshots/WxH/; read the corners off it.
+# Reading also needs glyph templates for that size (mcp/hud_glyphs/WxH.json,
+# built with mcp/hud_read.py learn / label / check). Strips are stored from the
+# start either way, and projector.py --replay-hud reads them later.
+# A region with no reader yet is captured and kept, nothing more.
+# still_box = [x, y, w, h] (optional, inside the strip): only these pixels decide whether
+# the strip holds still. The wind panel's rounded corner shows the scenery behind it, which
+# never stops moving, so leave the corner out; the whole picture is still stored.
+fps = 4   # grabs per second of each region; a strip is stored once it holds still
+[hud.regions."2880x2160"]
+lie  = { left = 2470, top = 2088, width = 360, height = 52 }   # "8.8° UP   5.9° RIGHT"
+wind = { left = 1406, top = 0, width = 216, height = 75, still_box = [0, 0, 200, 62] }      # arrow box + "20 MPH"
+ob   = { left = 720, top = 1050, width = 1440, height = 600 }   # centre dialog
+[hud.regions."3840x2160"]   # 16:9
+# The lie panel is anchored at its right edge and grows left on the tee (extra
+# icons: 2774-3790 there, 3282-3790 on the fairway), so the strip covers the
+# widest panel and the reader trims it to the panel's own left edge.
+lie  = { left = 2760, top = 2066, width = 1020, height = 64 }
+wind = { left = 1875, top = 0, width = 280, height = 100, still_box = [0, 0, 262, 84] }
+ob   = { left = 1300, top = 950, width = 1240, height = 500 }    # centre dialog: "You have hit OB!" + buttons
+
+
+[course_capture]
+# mcp/course_collector.py keeps each course's small data files (.GKD, .gspcrse.csv,
+# coursedetails.txt) as they are, once per distinct content, because a course update overwrites
+# them and old rounds would then be measured against the new course. Large course bundles
+# (.gspcrse, .unity3d) are not stored: only their size and modified time.
+poll_seconds = 60   # rescan the Courses folder this often (cheap: it only reads a file that changed)
+max_file_mb = 5     # a file over this is treated like a large bundle: size and time only

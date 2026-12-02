@@ -1,0 +1,35 @@
+# ---- Your sim, never published ---------------------------------------------
+# Settings for this machine (screen positions, paths). config.example.toml is
+# the committed, documented version.
+config.toml
+# Private Claude Code instructions: this sim, its history, the author's workflow.
+CLAUDE.local.md
+# Screenshots of your screens, your logo, old exports -- anything personal.
+local/
+
+# ---- Captured data ---------------------------------------------------------
+# The database holds every round you have played, with your players' names.
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+# Raw archive of the launch-monitor link.
+*.pcapng
+# Shot exports.
+mcp/shots.csv
+# Screen captures for the floor projection.
+dashboard/captures/
+# CPU logs, service logs, debug mirrors of the GSPro log.
+logs/
+*.log
+*.log.1
+# The ops panel's record of what it started.
+ops/state.json
+
+# ---- Tooling ---------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+# Claude Code's per-machine permission list.
+.claude/settings.local.json
+# Machine-specific MCP server registration (shared GSPro tools).
+.mcp.json

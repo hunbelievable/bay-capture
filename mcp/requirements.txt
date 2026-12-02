@@ -1,0 +1,18 @@
+# Python 3.11+ (config uses tomllib). Windows only: the services read GSPro's
+# files under AppData and use Windows APIs for screens and processes.
+#
+# The capture layer -- collector.py, collector_beta.py, round_file_collector.py,
+# projector.py -- and the ops panel and dashboard API use only the standard
+# library. Everything below is for the optional pieces.
+
+mcp>=2.0          # server.py: the MCP server, so Claude can query your rounds
+mss>=10.0         # hud_collector.py: screen capture
+Pillow>=10.0      # hud_collector.py, hud_read.py (the projector reads HUD strips only if it is
+                  # installed)
+# The TV picture, floor projection and iPad remote are sibling repos (bay-tv, bay-floor,
+# bay-remote), each with its own requirements.
+
+# Not pip packages, installed separately:
+#   ffmpeg            TV screen feed -- bay-tv's config, not this one
+#   Wireshark + Npcap club data off the launch-monitor link (mcp/wire_collector.py),
+#                     only if "wire" is in [services] enabled

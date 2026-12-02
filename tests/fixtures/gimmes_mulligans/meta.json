@@ -1,0 +1,20 @@
+{
+  "name": "gimmes_mulligans",
+  "description": "Four players with conceded gimmes and mulligans, captured during GSPro's grass-shader exception storm (the noise is dropped). The PC went down mid-round, so the log never closes it.",
+  "course": "paynes_valley_19th",
+  "players": 5,
+  "raw_table": "raw_events",
+  "lines": 4744,
+  "lines_dropped": 1038462,
+  "dropped_pattern": "GrassShader|_Displacement|texture-adder|You have to add a texture",
+  "round_files": {
+    "currentRound.dat": 2,
+    "Settings.vgs": 1
+  },
+  "snapshots": "last currentRound.dat per round; flight data thinned: GhostData.ActiveShotsArray dropped where it is an exact copy of activeShot, point lists in activeShot/GhostData keep the first, last and every 8th point (posListCount still gives the full length)",
+  "captured": [
+    "2026-09-16T02:35:04.113385+00:00",
+    "2026-09-16T03:38:12.946703+00:00"
+  ],
+  "scrubbed": "tests/scrub.py -- names, SGT IDs, GUIDs, emails, user folders, LAN addresses"
+}

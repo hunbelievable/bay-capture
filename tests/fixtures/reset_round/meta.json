@@ -1,0 +1,20 @@
+{
+  "name": "reset_round",
+  "description": "v4 swing bot: two nine-hole rounds back to back on one course; the second starts with ResetRoundVaraibles after Round Is Complete, with no course load.",
+  "course": "glenfallscc_hd_gsp",
+  "players": 4,
+  "raw_table": "raw_events_beta",
+  "lines": 9756,
+  "lines_dropped": 0,
+  "dropped_pattern": null,
+  "round_files": {
+    "currentRound.dat": 2,
+    "Settings.vgs": 1
+  },
+  "snapshots": "last currentRound.dat per round; flight data thinned: GhostData.ActiveShotsArray dropped where it is an exact copy of activeShot, point lists in activeShot/GhostData keep the first, last and every 8th point (posListCount still gives the full length)",
+  "captured": [
+    "2026-11-06T17:28:15.161010+00:00",
+    "2026-11-06T18:24:28.760199+00:00"
+  ],
+  "scrubbed": "tests/scrub.py -- names, SGT IDs, GUIDs, emails, user folders, LAN addresses"
+}
