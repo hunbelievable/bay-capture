@@ -394,6 +394,32 @@ CREATE TABLE IF NOT EXISTS gspro_settings (
     play_mode INTEGER,
     captured_at TEXT
 );
+
+-- Each saved player profile's name and handicap, from every Settings.vgs snapshot (nothing else of the
+-- profile is read). hcp is GSPro's own number: a golfer receiving 8 strokes is -8, a plus handicap 3 is 3.
+-- A round's handicaps = the latest snapshot at or before its first shot, matched by name.
+CREATE TABLE IF NOT EXISTS gspro_profiles (
+    file_id INTEGER NOT NULL,      -- raw_round_files.id
+    file_mtime TEXT,
+    name TEXT NOT NULL,
+    hcp INTEGER NOT NULL,
+    use_gsphc INTEGER NOT NULL,
+    use_cloud INTEGER NOT NULL,
+    captured_at TEXT,
+    PRIMARY KEY (file_id, name)
+);
+
+-- GSPro's own handicap strokes for a player on a hole: the log's "HCP: N stroke(s) adjusted" line, written
+-- as the player holes out when the round counts handicaps (no line when it does not, and none seen for a
+-- scratch player or the first player). hole is 1-based, player is GSPro's player index.
+CREATE TABLE IF NOT EXISTS hole_pops (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_id INTEGER,
+    hole INTEGER,
+    player INTEGER,
+    pops INTEGER,
+    created_at TEXT
+);
 """
 
 # --- Regex patterns ---
@@ -435,6 +461,8 @@ RE_HOLE_OUT_VARIANT = re.compile(r"(Hole out .+!!!)")
 RE_ACTIVE_PLAYER = re.compile(
     r"ActivePlayer:\s*(\d+)\s+currentHole:\s*(\d+)\s+strokes:\s*(-?\d+)\s+Previous Score:\s*(-?\d+)"
 )
+# "HCP: 2 strokes adjusted" (singular for 1): GSPro's handicap strokes for the ActivePlayer line just before it.
+RE_HCP_ADJUST = re.compile(r"^HCP:\s*(-?\d+)\s+strokes?\s+adjusted")
 RE_HAZ_ENTRY = re.compile(r"^Haz entry Point")
 RE_LANDED = re.compile(r"Using Material |magnitude:.*\| material |Roll dist ft|^Hit_water")
 RE_TEAM_SELECT_SHOWN = re.compile(r"DoNotShowTeamSelectShotCheck: False")
@@ -1153,7 +1181,8 @@ def clear_projections(conn):
     cur = conn.cursor()
     for table in ("shots", "rounds", "round_holes", "round_players", "round_teams",
                   "hole_events", "hole_putts", "putt_reads", "shot_waypoints",
-                  "screen_prompts", "gspro_shots", "gspro_settings", "projection_cursor_files",
+                  "screen_prompts", "gspro_shots", "gspro_settings", "gspro_profiles", "hole_pops",
+                  "projection_cursor_files",
                   "hud_readings", "shot_conditions", "projection_cursor_hud",
                   "uid_index", "course_versions", "course_holes", "course_tees", "course_pins", "course_hazards",
                   "ball_placements", "live_state", "round_player_fallbacks"):  # entity_uids is permanent: it is what gives a replayed row its old uid
@@ -1251,9 +1280,22 @@ def new_round_state(state, round_id):
     state.update(new_scramble_state())
 
 
+def track_pops(line: str, state: dict, cur, conn, event_ts: str = None):
+    """Record GSPro's handicap strokes. The `HCP:` line names no player or hole: it belongs to the
+    ActivePlayer line just before it, which is remembered here and nowhere else."""
+    if m := RE_ACTIVE_PLAYER.search(line):
+        state["pops_ap"] = (int(m.group(1)), int(m.group(2)) + 1)
+    elif (m := RE_HCP_ADJUST.match(line)) and state.get("pops_ap") and state.get("round_id") is not None:
+        player, hole = state["pops_ap"]
+        cur.execute("INSERT INTO hole_pops (round_id, hole, player, pops, created_at) VALUES (?,?,?,?,?)",
+                    (state["round_id"], hole, player, int(m.group(1)), event_ts or now_iso()))
+        conn.commit()
+
+
 def process_line(line: str, state: dict, cur, conn, event_ts: str = None):
     """Run one raw log line through the GSPro state machine."""
     track_prompt(line, state, cur, conn, event_ts)
+    track_pops(line, state, cur, conn, event_ts)
 
     if m := RE_GSPRO_VERSION.match(line):
         state["gspro_version"] = m.group(1)
@@ -1906,9 +1948,16 @@ def process_round_files(cur, conn, until=None) -> bool:
     courses = set()
     for fid, name, content, captured_at, file_mtime in files:
         if name == "Settings.vgs":
-            from gspro_nrbf import read_game_settings  # game settings only, never the profiles
+            from gspro_nrbf import read_game_settings, read_player_handicaps  # never a profile's email or IDs
             try:
-                gs = read_game_settings(zlib.decompress(content))
+                raw_vgs = zlib.decompress(content)
+                gs = read_game_settings(raw_vgs)
+                cur.execute("DELETE FROM gspro_profiles WHERE file_id=?", (fid,))
+                cur.executemany(
+                    "INSERT OR IGNORE INTO gspro_profiles (file_id, file_mtime, name, hcp, use_gsphc, use_cloud, captured_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    [(fid, file_mtime, p["name"], p["hcp"], int(p["use_gsphc"]), int(p["use_cloud"]), captured_at)
+                     for p in read_player_handicaps(raw_vgs)])
                 cur.execute(
                     "INSERT OR REPLACE INTO gspro_settings "
                     "(file_id, file_mtime, rotation_style, play_mode, captured_at) VALUES (?,?,?,?,?)",

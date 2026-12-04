@@ -1,8 +1,8 @@
 """Read-only decoder for GSPro's Settings.vgs (.NET BinaryFormatter / MS-NRBF).
 
-Only the GameData settings are returned (RotationStyle, PlayMode, ...). The file
-also holds the saved player profiles, which include email addresses — those are
-decoded in passing (the format requires it) but never returned.
+Only the GameData settings (RotationStyle, PlayMode, ...) and each saved profile's name and
+handicap are returned. The profiles also carry email addresses, an account ID and a GUID:
+those are decoded in passing (the format requires it) but never returned.
 """
 import struct
 
@@ -178,3 +178,32 @@ def read_game_settings(data: bytes) -> dict:
         return {}
     return {k: v for k, v in game.items()
             if k != "__class" and isinstance(v, (bool, int, float, str))}
+
+
+def read_player_handicaps(data: bytes) -> list:
+    """Each saved profile's name and handicap from a Settings.vgs file's bytes, e.g.
+    [{"name": "Sam", "hcp": -8, "use_gsphc": False, "use_cloud": False}, ...].
+
+    `hcp` is GSPro's own number, as its scorecard prints it ("Sam (HCP: -8)"): a golfer who
+    receives 8 strokes is stored as -8, a plus handicap of 3 as 3. Only named, valid profiles are
+    returned, and nothing else of them: never the email, account ID or GUID."""
+    ps = _Parser(data)
+    root = ps.record()
+    while True:  # read on so references to later records resolve
+        try:
+            if ps.record() == "__end":
+                break
+        except (IndexError, struct.error):
+            break
+    players = ps.resolve(root.get("PlayerData_a")) if isinstance(root, dict) else None
+    out = []
+    for p in players if isinstance(players, list) else []:
+        p = ps.resolve(p)
+        if not isinstance(p, dict) or not p.get("valid") or not p.get("Name"):
+            continue
+        hcp = p.get("hcp")
+        if isinstance(hcp, bool) or not isinstance(hcp, int):
+            continue
+        out.append({"name": str(p["Name"]), "hcp": hcp,
+                    "use_gsphc": bool(p.get("UseGSPHC")), "use_cloud": bool(p.get("UseGSProCloudHandicap"))})
+    return out

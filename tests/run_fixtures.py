@@ -40,7 +40,7 @@ PROJECTOR = ROOT / "mcp" / "projector.py"
 # Everything projector.py writes, i.e. everything a parser change can move.
 TABLES = ["rounds", "round_holes", "round_players", "round_teams", "shots", "hole_events",
           "hole_putts", "putt_reads", "shot_waypoints", "screen_prompts", "gspro_shots",
-          "gspro_settings", "ball_placements"]
+          "gspro_settings", "gspro_profiles", "hole_pops", "ball_placements"]
 
 RAW_SCHEMA = """
 CREATE TABLE IF NOT EXISTS raw_events (

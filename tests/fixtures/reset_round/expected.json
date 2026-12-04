@@ -97,6 +97,107 @@
    "z": 644.0441
   }
  ],
+ "gspro_profiles": [
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxxxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxxxxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  },
+  {
+   "captured_at": "2026-11-06T02:17:25.795505+00:00",
+   "file_id": 1,
+   "file_mtime": "2026-11-05T21:28:33.403780+00:00",
+   "hcp": 0,
+   "name": "xxxxxxxxxxxxxx",
+   "use_cloud": 0,
+   "use_gsphc": 0
+  }
+ ],
  "gspro_settings": [
   {
    "captured_at": "2026-11-06T02:17:25.795505+00:00",
@@ -9552,6 +9653,7 @@
    "round_id": -413014854
   }
  ],
+ "hole_pops": [],
  "hole_putts": [
   {
    "hole": 1,
