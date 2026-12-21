@@ -49,7 +49,8 @@ class LiveState(unittest.TestCase):
         self.reading("wind", 1, "ok", speed=12, unit="MPH", d=90)
         got = self.stored()
         self.assertEqual(got["lie"], {"status": "ok", "values": {"up_deg": 2.4, "right_deg": -0.6},
-                                      "value_at": iso(0), "expires_at": None, "read_at": iso(0)})
+                                      "value_at": iso(0), "expires_at": None, "read_at": iso(0),
+                                      "source": "screen"})
         self.assertEqual(got["wind"]["values"], {"wind_speed": 12, "wind_unit": "MPH", "wind_dir_deg": 90})
 
     def test_a_carried_value_says_until_when(self):

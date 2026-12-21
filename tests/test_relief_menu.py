@@ -59,5 +59,49 @@ class StalledMenu(unittest.TestCase):
         self.assertIsNone(relief_menu.stalled_menu(c.cursor()))
 
 
+def with_stream(c, *messages):
+    """`messages`: (event, second, extra) or "open"/"closed" rows, in arrival order."""
+    import json
+    c.execute("create table raw_streamer_events(id integer primary key, kind text, payload text)")
+    for m in messages:
+        if isinstance(m, str):
+            c.execute("insert into raw_streamer_events(kind, payload) values(?, NULL)", (m,))
+            continue
+        event, sec, extra = m
+        ts = int((T0 + timedelta(seconds=sec)).timestamp() * 1000)
+        c.execute("insert into raw_streamer_events(kind, payload) values('msg', ?)",
+                  (json.dumps({"event": event, "player": "Jack", "hole": 17, "stroke": 1, "ts": ts, **extra}),))
+    return c
+
+
+class FromTheStream(unittest.TestCase):
+    """4.2.2 and later: GSPro's stream says whether a menu is open; the quiet log is the fallback."""
+
+    def test_an_open_penalty_is_the_menu_at_once(self):
+        c = with_stream(cur(OB), ("shot_sent", 4.5, {}), ("penalty", 9.0, {"state": "ob"}))
+        m = relief_menu.stalled_menu(c, now=T0 + timedelta(seconds=9.5))
+        self.assertEqual(m, {"id": -4, "kind": "hazard", "penalty": "ob", "from": "stream"})
+
+    def test_a_heard_strike_with_no_penalty_is_no_menu_however_quiet_the_log(self):
+        c = with_stream(cur(OB), ("shot_sent", 4.5, {}))
+        self.assertIsNone(relief_menu.stalled_menu(c, now=T0 + timedelta(seconds=20)))
+
+    def test_the_quiet_rule_returns_when_the_stream_is_quiet_too(self):
+        c = with_stream(cur(OB), ("shot_sent", 4.5, {}))
+        self.assertEqual(relief_menu.stalled_menu(c, now=T0 + timedelta(seconds=8.2 + relief_menu.FEED_GAP_S + 1)),
+                         {"id": -4, "kind": "hazard"})
+
+    def test_a_cleared_penalty_is_no_menu(self):
+        c = with_stream(cur(OB), ("shot_sent", 4.5, {}), ("penalty", 9.0, {"state": "ob"}),
+                        ("penalty", 30.0, {"state": "clear", "stroke": 3}))
+        self.assertIsNone(relief_menu.stalled_menu(c, now=T0 + timedelta(seconds=31)))
+
+    def test_a_stream_that_missed_the_strike_or_reconnected_leaves_the_quiet_rule(self):
+        for msgs in ((("shot_sent", -10.0, {}),), (("shot_sent", 4.5, {}), "closed")):
+            c = with_stream(cur(OB), *msgs)
+            self.assertIsNone(relief_menu.stalled_menu(c, now=T0 + timedelta(seconds=12)))
+            self.assertEqual(relief_menu.stalled_menu(c, now=T0 + timedelta(seconds=20)), {"id": -4, "kind": "hazard"})
+
+
 if __name__ == "__main__":
     unittest.main()

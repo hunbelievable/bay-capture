@@ -10,12 +10,21 @@ Read-only over the raw tables, cheap (indexed id). It lives here and not in the 
 service because it parses log lines, and nothing outside bay-capture reads the database.
 The right home is the projector (a screen_prompts row), but it needs a clock and the
 projector is line-driven; until then api.py serves this through /api/ipad_state.
+
+Since the Streamer (4.2.2) the quiet log is the fallback only. When GSPro's own stream heard
+the strike, its `penalty` message says whether a menu is open: an open `ob` or `hazard` is
+the menu at once, a strike with no penalty is no menu. Only when the stream too stays quiet
+FEED_GAP_S after the ball rests (a gap, a dropped connection), or never heard the strike (an
+older build, the collector down), does the STALL_S rule apply.
 """
+import json
 import re
 import sqlite3
 from datetime import datetime, timezone
 
 STALL_S = 8.0
+FEED_GAP_S = 20.0      # the stream quiet for this long after the ball rests: a gap, not an answer
+SAME_STRIKE_S = 5.0    # the log's 'Shot Fired!' against the stream's shot_sent: about 0.2 s apart
 _RE_PICK_OR_END = re.compile(
     r"Selecting shot for player|Shot Fired!|Hole out|AllPlayersHoledOut|Round Is Complete|"
     r"End Round|Loading Course file|Auto putt|Gimmie|Concede|Quick Selecting")
@@ -48,8 +57,47 @@ def stalled_menu(cur, now=None) -> dict | None:
         return None
     try:
         t = datetime.fromisoformat(ap["created_at"])
+        fired = datetime.fromisoformat(rows[sf]["created_at"]).timestamp()
     except ValueError:
         return None
-    if ((now or datetime.now(timezone.utc)) - t).total_seconds() < STALL_S:
+    now = now or datetime.now(timezone.utc)
+    quiet = (now - t).total_seconds()
+    said = stream_penalty(cur, fired)
+    if said is not None:
+        state, spoke = said
+        if state:
+            return {"id": -int(ap["id"]), "kind": "hazard", "penalty": state, "from": "stream"}
+        if now.timestamp() - max(spoke, t.timestamp()) < FEED_GAP_S:
+            return None
+    if quiet < STALL_S:
         return None
     return {"id": -int(ap["id"]), "kind": "hazard"}
+
+
+def stream_penalty(cur, fired: float):
+    """What GSPro's stream says of the strike fired at `fired` (epoch s): (the open penalty's state
+    "ob" or "hazard", or "" when none is open, when it last spoke) if it heard the strike, else None
+    (no stream table, an older build, the collector down, the connection reopened since)."""
+    try:
+        rows = cur.execute(
+            "SELECT kind, payload FROM raw_streamer_events ORDER BY id DESC LIMIT 200").fetchall()
+    except sqlite3.OperationalError:
+        return None
+    last, spoke = None, None   # the newest penalty message since the strike decides: open or clear
+    for r in rows:      # newest first, back to the strike
+        if r["kind"] != "msg":
+            return None
+        try:
+            m = json.loads(r["payload"])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(m, dict) or not isinstance(m.get("ts"), (int, float)):
+            continue
+        spoke = spoke or m["ts"] / 1000.0
+        if m.get("event") == "penalty" and last is None:
+            last = str(m.get("state") or "")
+        elif m.get("event") == "shot_sent":
+            if abs(m["ts"] / 1000.0 - fired) > SAME_STRIKE_S:
+                return None
+            return ("" if last in (None, "", "clear") else last), spoke
+    return None

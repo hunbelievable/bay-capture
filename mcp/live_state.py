@@ -5,6 +5,8 @@ The projector calls refresh() about once a second. The table holds only the pres
 key, rewritten when its value changes. Readers (bay-api's /v1/state) serve what is here.
 
     lie, wind   {"status", "values" (or null), "value_at", "expires_at", "read_at"}
+                lie also has "source": "streamer" while GSPro's event stream has the turn in play,
+                else "screen".
                 status is the newest HUD reading's. While the panel is moving or fading the last
                 still value is carried (hud_lookup's rule): expires_at says until when.
     club        {"code", "name", "set_at"}: GSPro's latest pre-shot message to the launch monitor
@@ -21,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import relief_menu  # noqa: E402
+import streamer_project  # noqa: E402
 from hud_lookup import HUD_RECOVER_MAX_AGE_S, hud_value_at  # noqa: E402
 
 SCHEMA = """
@@ -67,6 +70,19 @@ def screen_value(cur, region):
     return out
 
 
+def lie_value(cur, now):
+    """The slope under the ball: the Streamer's while it has the turn in play, else the screen's."""
+    feed = streamer_project.current_lie(cur, now.timestamp(), HUD_RECOVER_MAX_AGE_S)
+    if feed is None:
+        screen = screen_value(cur, "lie")
+        return screen and {**screen, "source": "screen"}
+    at, up, right = feed
+    when = datetime.fromtimestamp(at, timezone.utc)
+    return {"status": "ok", "values": {"up_deg": up, "right_deg": right}, "value_at": when.isoformat(),
+            "expires_at": (when + timedelta(seconds=HUD_RECOVER_MAX_AGE_S)).isoformat(),
+            "read_at": when.isoformat(), "source": "streamer"}
+
+
 def selected_club(cur):
     try:
         row = cur.execute("SELECT club, created_at FROM wire_player_info ORDER BY id DESC LIMIT 1").fetchone()
@@ -98,7 +114,7 @@ def open_menu(cur, now):
 def refresh(cur, conn, now=None):
     """Bring live_state up to date. Writes, and commits, only what changed."""
     now = now or datetime.now(timezone.utc)
-    current = {"lie": screen_value(cur, "lie"), "wind": screen_value(cur, "wind"), "club": selected_club(cur)}
+    current = {"lie": lie_value(cur, now), "wind": screen_value(cur, "wind"), "club": selected_club(cur)}
     try:
         current["menu"] = open_menu(cur, now)
     except Exception as e:      # an inference must never stop the projector
