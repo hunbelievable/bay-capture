@@ -43,6 +43,7 @@ import host_names  # noqa: E402
 import identity  # noqa: E402
 import live_state  # noqa: E402
 import sim_config  # noqa: E402
+import streamer_project  # noqa: E402  (the Streamer API's own tables, beside the log's)
 from hud_lookup import hud_value_at  # noqa: E402  (shared with dashboard/api.py)
 
 DB_PATH = sim_config.path("paths.db")
@@ -126,6 +127,11 @@ CREATE TABLE IF NOT EXISTS shots (
     fired_at TEXT,
     created_at TEXT
 );
+-- Nearly every reader asks for one round's shots, many times per shot played. Without this each such question
+-- reads every shot ever stored (one scoring pass took 4.8 s; 0.1 s with it). On round_id alone on purpose: a
+-- round's rows still come back in id order, which queries without an ORDER BY (here and in bay-rules)
+-- have always had. An index on (round_id, hole, player) changed their answers.
+CREATE INDEX IF NOT EXISTS shots_round ON shots (round_id);
 
 CREATE TABLE IF NOT EXISTS hole_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -244,6 +250,9 @@ CREATE TABLE IF NOT EXISTS gspro_shots (
     is_holed INTEGER,
     captured_at TEXT
 );
+-- Every reader asks for one course's records since a time. bay-rules asks once per
+-- round on each pass: unindexed that took 11 s a pass, and live scores lagged by it.
+CREATE INDEX IF NOT EXISTS gspro_shots_course_time ON gspro_shots (lower(course_key), captured_at);
 
 -- Raw capture table written by hud_collector.py; created here too.
 CREATE TABLE IF NOT EXISTS raw_hud_frames (
@@ -314,7 +323,9 @@ CREATE TABLE IF NOT EXISTS shot_conditions (
     wind_unit TEXT,
     wind_dir_deg REAL,
     lie_age_s REAL,
-    wind_age_s REAL
+    wind_age_s REAL,
+    lie_source TEXT      -- 'screen', or 'streamer' when GSPro's own event stream gave the slope
+                         -- (lie_frame_id then still names the screen's reading); NULL: none
 );
 
 -- A course's parsed files, one set per course_version (see course_version()). Parsed once, from the
@@ -553,6 +564,10 @@ def connect_db():
             conn.execute(f"ALTER TABLE shot_conditions ADD COLUMN {col} REAL")
         except sqlite3.OperationalError:
             pass
+    try:
+        conn.execute("ALTER TABLE shot_conditions ADD COLUMN lie_source TEXT")
+    except sqlite3.OperationalError:
+        pass
     for col in ("ob_visible", "mulligan"):  # hud_readings from before the ob region
         try:
             conn.execute(f"ALTER TABLE hud_readings ADD COLUMN {col} INTEGER")
@@ -2148,10 +2163,11 @@ def attach_shot_conditions(cur, conn) -> int:
         wf, ws, wa, wv = vals["wind"]
         cur.execute(
             "INSERT OR REPLACE INTO shot_conditions (shot_id, fired_at, lie_frame_id, lie_status, up_deg, "
-            "right_deg, wind_frame_id, wind_status, wind_speed, wind_unit, wind_dir_deg, lie_age_s, wind_age_s) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "right_deg, wind_frame_id, wind_status, wind_speed, wind_unit, wind_dir_deg, lie_age_s, wind_age_s, "
+            "lie_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (sid, fired, lf, ls, lv.get("up_deg"), lv.get("right_deg"), wf, ws,
-             wv.get("wind_speed"), wv.get("wind_unit"), wv.get("wind_dir_deg"), la, wa))
+             wv.get("wind_speed"), wv.get("wind_unit"), wv.get("wind_dir_deg"), la, wa,
+             "screen" if lv.get("up_deg") is not None else None))
     if shots:
         # A shot row replaced by insert_shot (a duplicate, a placeholder) leaves
         # its old id behind.
@@ -2168,11 +2184,13 @@ def main():
 
     conn = connect_db()
     cur = conn.cursor()
+    streamer_project.ensure_schema(conn)
 
     if "--replay-hud" in sys.argv and not replay:
         clear_hud_projections(conn)
     if replay:
         clear_projections(conn)
+        streamer_project.clear(conn)
         state = {
             "round_id": None, "shot": None, "last_hole": None,
             "last_player": None, "course_slug": None,
@@ -2265,8 +2283,12 @@ def run_cycle(cur, conn, state, last_release_id, last_beta_id, once):
         pass
 
     hud_done = process_hud_frames(cur, conn)
+    streamer_done = streamer_project.process(cur, conn)
     if hud_done or release_rows or beta_rows:
         attach_shot_conditions(cur, conn)
+
+    if streamer_done or hud_done or release_rows or beta_rows:
+        streamer_project.attach_lie(cur, conn)
 
     if release_rows or beta_rows:
         identity.assign(cur, conn)
@@ -2274,7 +2296,7 @@ def run_cycle(cur, conn, state, last_release_id, last_beta_id, once):
     # What GSPro shows now: at once after a screen reading, else about once a second (a relief
     # menu appears in a quiet log).
     global _live_checked
-    idle = not (release_rows or beta_rows or files_done or hud_done)
+    idle = not (release_rows or beta_rows or files_done or hud_done or streamer_done)
     if hud_done or (once and idle) or time.monotonic() - _live_checked >= 1.0:
         _live_checked = time.monotonic()
         link_late_courses(cur, conn)

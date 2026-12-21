@@ -28,14 +28,16 @@ alongside you.
 | `output_log.txt` (release) / `Player.log` (Public Beta) | `mcp/collector.py` / `mcp/collector_beta.py` | Every line, verbatim: shots, ball flight, positions, lies, scores, putts, gimmes, round and hole boundaries |
 | `currentRound.dat`, `Settings.vgs` | `mcp/round_file_collector.py` | GSPro's own per-shot records (player names, start/end surfaces) and the round's rotation style |
 | The launch monitor's Open Connect link (optional) | `mcp/wire_collector.py` | Club speed and path, and GSPro's pre-shot club / lie / distance |
-| GSPro's screen (optional) | `mcp/hud_collector.py` | The ball-lie slope (UP/RIGHT) and the wind banner, which nothing else carries; read by glyph templates (`mcp/hud_read.py`), not OCR |
+| GSPro's Streamer API, a WebSocket on this PC (GSPro 4.2.2 and later) | `mcp/streamer_collector.py` | Every message, verbatim: whose turn it is, the ball-lie slope, penalties waiting on relief, strikes and finished holes, as they happen |
+| GSPro's screen (optional) | `mcp/hud_collector.py` | The wind banner, and the ball-lie slope (UP/RIGHT) where the Streamer API does not give it; read by glyph templates (`mcp/hud_read.py`), not OCR |
 
 **The log alone gives you most of the value** -- rounds, shots, scores, putts,
-GIR/FIR, skins, closest to the pin. The wire collector needs Npcap and Wireshark
+GIR/FIR, skins, closest to the pin. The Streamer API makes the live turn quicker and surer, and needs
+nothing set up: with an older GSPro its collector waits and the log is used as before. The wire collector needs Npcap and Wireshark
 and has only been used with a Uneekor launcher.
 
-GSPro overwrites its log every launch, so a round is only captured if the
-collector is running while it is played. Everything lands in one SQLite file
+GSPro overwrites its log every launch and keeps no history of its Streamer messages, so a round is only
+fully captured if the collectors are running while it is played. Everything lands in one SQLite file
 (`mcp/gspro.sqlite`), and the raw lines there are the permanent record.
 
 See [docs/GSPRO_INTEGRATION.md](docs/GSPRO_INTEGRATION.md) for exactly what is
@@ -63,7 +65,7 @@ raw capture  ->  projection  ->  apps
 - Windows, GSPro 4.x, Python 3.11+
 - The basic setup (rounds, scores, scoreboard) needs no Python packages and no extra hardware
 - Optional features have their own: ffmpeg with a hardware H.264 encoder (TV picture), a projector
-  (floor), a tablet (remote), screen-capture packages (lie and wind), Wireshark + Npcap (club data)
+  (floor), a tablet (remote), screen-capture packages (wind, and the lie slope before GSPro 4.2.2), Wireshark + Npcap (club data)
 
 ## Look first, with no GSPro needed
 

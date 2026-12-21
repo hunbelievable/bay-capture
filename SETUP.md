@@ -33,7 +33,8 @@ step 1, and "Adding features" below); the owner does not.
 | TV picture | bay-tv | `tv` | ffmpeg with `ddagrab` and a hardware H.264 encoder |
 | Floor projection | bay-floor | `floor` | a projector, Chrome |
 | iPad remote | bay-remote | `ipad` | its Python packages, a tablet |
-| Lie slope and wind | (capture repo) | `hud` | `mss`, `Pillow`, character templates for the screen size |
+| Live turn, penalties and lie slope from GSPro itself | (capture repo) | `streamer`, in the default | GSPro 4.2.2 or later; nothing to set up |
+| Wind (and lie slope before GSPro 4.2.2) | (capture repo) | `hud` | `mss`, `Pillow`, character templates for the screen size |
 | Club data | (capture repo) | `wire` | Npcap and Wireshark, a launch monitor on Open Connect |
 | CPU log | (capture and Ops) | `cpu` | nothing more |
 
@@ -124,6 +125,9 @@ is not the Python you meant (for example, a different install than the one you t
    - `http://localhost:7486/v1/state`: a `round`, a `last_shot`, and a `turn` whose `par` matches
      GSPro. The course's name appears once the course files have been captured (the first round on a
      new course may show none).
+   - With GSPro 4.2.2 or later: the panel's "Streamer collector" reads "Listening to GSPro", and in `/v1/state` the
+     `turn` has `"source": "feed"` and `screen.lie` has `"source": "streamer"`. On an older GSPro the collector
+     reads "Waiting for a GSPro with the Streamer API", which is normal: everything else works from the log.
    - `http://localhost:7485/scoreboard`: the scores match GSPro's.
    - From a phone or tablet on the home network: `http://<this PC's address>:7485/`. Find the address
      with `ipconfig` (the IPv4 address of the adapter on your home network; the health panel at
@@ -141,11 +145,11 @@ default list is in `bay-ops\config.example.toml`. Each feature repo's port is al
 
 ```toml
 [services]
-enabled = ["collector", "collector_beta", "round_files", "course", "projector", "context",
+enabled = ["collector", "collector_beta", "round_files", "course", "streamer", "projector", "context",
            "api", "api_v1", "scoreboard", "tv"]
 ```
 
-Then stop the session from the health panel and start it again. **Once `wire` or `hud` is on, keep
+Then stop the session from the health panel and start it again. **Once `streamer`, `wire` or `hud` is on, keep
 it on:** what is not captured live is gone.
 
 ### TV picture (`tv`)
@@ -174,7 +178,7 @@ Ask: how the projector is connected or cast, where the mat and launch monitor si
 3. Prove: with a round in play, the player, distance and score match GSPro. The dot at the top right is
    green.
 
-The lie and wind tiles stay blank without `hud`. A projector is a second screen: with one monitor the
+The wind tile stays blank without `hud`; so do the lie tiles on a GSPro older than 4.2.2. A projector is a second screen: with one monitor the
 floor needs one, or casting.
 
 ### iPad remote (`ipad`)
@@ -191,7 +195,9 @@ Ask: the tablet, and confirm that anyone on the home network may then control GS
 Keys, taps and drags bring GSPro to the front first. The relief view was built against GSPro 4.1.9
 and is not confirmed on later builds; check it the first time GSPro asks where a ball should go.
 
-### Lie slope and wind (`hud`)
+### Wind and lie slope off the screen (`hud`)
+
+GSPro 4.2.2 and later gives the lie slope through its Streamer API, so there `hud` is needed for the wind only.
 
 Ask: the size or sizes GSPro runs at.
 
@@ -219,7 +225,7 @@ Ask: the size or sizes GSPro runs at.
    ```
 
    Then re-read what was stored: stop the projector, run `python mcp/projector.py --replay-hud`.
-5. Prove: `screen.lie` and `screen.wind` in `/v1/state` match GSPro's screen.
+5. Prove: `screen.wind` in `/v1/state` matches GSPro's screen, and `screen.lie` too.
 
 ### Club data (`wire`)
 
@@ -236,6 +242,17 @@ Ask: the launch monitor and its software. Only a Uneekor launcher has been used.
 
 The Verify page (`/verify`) works with the basic set. The MCP server (`mcp/server.py`, needs
 `mcp/requirements.txt`) lets an assistant ask about rounds.
+
+## Updating from an earlier version
+
+The repos must be updated together. With the session stopped and no round in play:
+
+1. In each repo folder run `git pull --ff-only`. Your `config.toml` files and the database are not touched.
+2. If `bay-ops\config.toml` has its own `[services] enabled` list, add `"streamer"` after `"course"`: your list
+   replaces the default one, so the new collector does not run without this.
+3. From `bay-ops` run `python manager.py --plan`: every line says `ok` and `streamer` is among them.
+4. Start the session. The first start works every stored round out again, so older rounds may take a
+   little while to reappear. Stored rounds and the raw capture are kept.
 
 ## Scoreboard extras
 
@@ -261,6 +278,7 @@ is set in `bay-api\config.toml` under `[access]`. Several bays or customers on o
 |---|---|
 | Anything not running | the health panel (`:7481`) and `bay-capture\logs\services\<key>.log` |
 | No round | are both log collectors and the projector running, and was GSPro started after them or its log still there? |
+| "Streamer collector" waiting while GSPro is open | GSPro must be 4.2.2 or later (its `Player.log` names it on the `GSPro Version:` line); another program may hold port 8095, which `Player.log` reports as "Streamer API: port 8095 is in use" |
 | No par or no turn | the course folder (basic setup, step 3); restart the session and start a new round |
 | Scoreboard empty, round exists | bay-rules and `api_v1` running; `http://localhost:7486/v1/health` |
 | A page elsewhere is refused | open it by this PC's address or name; see `GSPRO_ALLOWED_HOSTS` in the README |

@@ -72,12 +72,16 @@ def shot_conditions(cur, ids):
         return {}
     marks = ",".join("?" * len(ids))
     try:
+        columns = {r[1] for r in cur.execute("PRAGMA table_info(shot_conditions)").fetchall()}
+        source = "lie_source" if "lie_source" in columns else "NULL"
         rows = cur.execute(
             "SELECT shot_id, lie_status, up_deg, right_deg, lie_age_s, wind_status, wind_speed, "
-            f"wind_unit, wind_dir_deg, wind_age_s FROM shot_conditions WHERE shot_id IN ({marks})", ids).fetchall()
+            f"wind_unit, wind_dir_deg, wind_age_s, {source} FROM shot_conditions WHERE shot_id IN ({marks})",
+            ids).fetchall()
     except Exception:
         return {}
     return {r[0]: {
-        "lie": {"up_deg": r[2], "right_deg": r[3], "status": r[1], "age_s": r[4]},
+        "lie": {"up_deg": r[2], "right_deg": r[3], "status": r[1], "age_s": r[4],
+                "source": r[10] or ("screen" if r[2] is not None else None)},
         "wind": {"speed": r[6], "unit": r[7], "dir_deg": r[8], "status": r[5], "age_s": r[9]},
     } for r in rows}

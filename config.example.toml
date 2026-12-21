@@ -37,6 +37,7 @@ ipad = 7484          # bay-remote: the iPad remote page (sibling repo; keep equa
                      # Its WebSocket (default 8765) is its own business: the page learns it from /config.
 tv = 7482            # bay-tv: the TV tab's picture (sibling repo; keep equal to its [server] port)
 floor = 7483         # bay-floor: the floor projection page and its settings (sibling repo; same rule)
+streamer = 8095      # GSPro's own Streamer API on the loopback (4.2.2 and later). The game fixes this port: leave it
 open_connect = 59002 # GSPconnect's Open Connect port on the loopback (921 is the documented default)
 
 
