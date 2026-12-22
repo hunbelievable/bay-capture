@@ -5,6 +5,9 @@ directory, and a course update overwrites them (GSPro leaves a timestamped .GKD_
 file it replaced, so updates do happen). Like the log, they must be captured as they are, or
 every round already played would later be measured against a newer course.
 
+The folder is the one GSPro's log says it loads courses from; [paths] gspro_courses stands until a log names
+one (course_folder.py). It is looked up again on every scan and kept in `course_folder` for the health panel.
+
   * Small files (`*.gkd`, `*.gspcrse.csv`, `coursedetails.txt`; up to `max_file_mb`): stored
     whole, zlib-compressed, once per distinct content (sha1).
   * Large course bundles (`*.gspcrse`, `*.unity3d`: hundreds of MB): never read or stored. Only
@@ -27,6 +30,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for sim_config
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import course_folder  # noqa: E402
 import sim_config  # noqa: E402
 
 SMALL_SUFFIXES = (".gkd", ".gspcrse.csv")
@@ -43,6 +48,15 @@ CREATE TABLE IF NOT EXISTS raw_course_files (
     sha1 TEXT,                 -- of the uncompressed bytes; NULL for a large bundle (not read)
     content BLOB,              -- zlib-compressed bytes as read; NULL for a large bundle
     created_at TEXT NOT NULL   -- when it was captured
+);
+CREATE TABLE IF NOT EXISTS course_folder (   -- one row: where the courses are being read from
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    folder TEXT NOT NULL,      -- the folder in use
+    source TEXT NOT NULL,      -- 'log' (GSPro's log names it) or 'config' ([paths] gspro_courses)
+    found INTEGER NOT NULL,    -- 1 when it exists
+    named TEXT,                -- what GSPro's log names; NULL when no log does
+    configured TEXT NOT NULL,  -- [paths] gspro_courses
+    updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS raw_course_files_course ON raw_course_files (course COLLATE NOCASE, name, id);
 """
@@ -117,17 +131,34 @@ def scan(conn, root, max_bytes, seen):
     return added
 
 
+def note_folder(conn, where, configured):
+    """Keep the folder in use for the health panel; written only when something about it changed."""
+    row = (str(where["folder"]), where["source"], int(where["found"]), where["named"], str(configured))
+    if conn.execute("SELECT folder, source, found, named, configured FROM course_folder").fetchone() == row:
+        return False
+    conn.execute("INSERT OR REPLACE INTO course_folder (id, folder, source, found, named, configured, updated_at) "
+                 "VALUES (1,?,?,?,?,?,?)", (*row, now_iso()))
+    conn.commit()
+    return True
+
+
 def main():
     once = "--once" in sys.argv
-    root = sim_config.path("paths.gspro_courses")
+    configured = sim_config.path("paths.gspro_courses")
+    finder = course_folder.Finder(sim_config.path("paths.gspro_data"), configured)
     max_bytes = int(float(sim_config.get("course_capture.max_file_mb")) * 1024 * 1024)
     poll = float(sim_config.get("course_capture.poll_seconds"))
     conn = connect_db()
-    print("Course collector watching %s -> raw_course_files in %s" % (root, sim_config.path("paths.db")))
+    print("Course collector -> raw_course_files in %s" % sim_config.path("paths.db"))
     seen = {}
     while True:
         try:
-            n = scan(conn, root, max_bytes, seen)
+            where = finder.find()
+            if note_folder(conn, where, configured):
+                print("%s  watching %s (%s)%s" % (
+                    now_iso(), where["folder"], "from GSPro's log" if where["source"] == "log" else "from the settings",
+                    "" if where["found"] else ": NOT FOUND"))
+            n = scan(conn, where["folder"], max_bytes, seen)
             if n:
                 print("%s  captured %d course file version(s)" % (now_iso(), n))
         except sqlite3.OperationalError as e:      # locked while the projector catches up

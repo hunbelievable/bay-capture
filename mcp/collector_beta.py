@@ -1,4 +1,4 @@
-"""Tails GSPro Public Beta's Player.log and writes every line verbatim to
+"""Tails GSPro 4's Player.log and writes every line verbatim to
 raw_events_beta.
 
 Starts from the beginning of the current log file on first run. On restart,
@@ -6,7 +6,7 @@ resumes from the last committed byte offset — no duplicate lines, no missed
 lines. If the log was reset by a new GSPro launch (file smaller than stored
 offset), automatically restarts from the beginning.
 
-The Public Beta writes gameplay events to Player.log instead of output_log.txt,
+GSPro 4 writes gameplay events to Player.log instead of output_log.txt,
 and its shot blocks differ structurally (no standalone "Using Material X" line,
 no "Roll dist ftX" line). Keeping these in a separate table preserves each
 build's exact output as a clean, unambiguous raw record.

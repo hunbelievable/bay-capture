@@ -1,5 +1,5 @@
 # GSPro session startup
-# Launches both log collectors (release and Public Beta), round file collector, projector, wire_collector, dashboard API,
+# Launches both log collectors (GSPro 4, and older versions), round file collector, projector, wire_collector, dashboard API,
 # iPad server and floor capture.
 #
 # Run this before teeing off. Leave all the windows open during play.
@@ -44,7 +44,7 @@ Start-Process python `
     -WorkingDirectory $ProjectDir `
     -WindowStyle Minimized
 
-# Collectors: lossless raw capture (no parsing), release and Public Beta logs
+# Collectors: lossless raw capture (no parsing), GSPro 4 and older versions
 foreach ($collectorScript in @("mcp\collector.py", "mcp\collector_beta.py")) {
     Start-Process python `
         -ArgumentList @($collectorScript) `

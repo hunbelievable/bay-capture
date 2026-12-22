@@ -81,7 +81,9 @@ is not the Python you meant (for example, a different install than the one you t
    serve it (the API on port 7496, the pages on 7495). Run them in two windows and open
    `http://localhost:7495/history`. Stop each with Ctrl+C. It touches nothing of GSPro's or yours: it writes only to `local/demo` in this repo (git-ignored).
 
-3. **Find the course folder.** Ask the owner to load any course in GSPro once. Then:
+3. **Check the course folder.** The course collector finds it by itself from GSPro's log, once a course has been
+   loaded. The health panel's "Course file collector" line says which folder it reads, and warns when it is missing.
+   Setting it as well keeps the first session right. Ask the owner to load any course in GSPro once. Then:
 
    ```powershell
    Select-String -Path "$env:USERPROFILE\AppData\LocalLow\GSPro\GSPro\Player.log" -Pattern "Loading Course file" | Select-Object -Last 1

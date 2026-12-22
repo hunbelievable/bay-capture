@@ -8,7 +8,7 @@ pages are served only on the home network.
 
 | What | Where | How | Used for |
 |---|---|---|---|
-| Game log: `output_log.txt` (release) or `Player.log` (Public Beta) | `%USERPROFILE%\AppData\LocalLow\GSPro\GSPro\` | Tailed read-only, every line stored verbatim, resumes from a byte offset | Everything: shots, ball flight, positions, lies, scores, putts, gimmes, round and hole boundaries |
+| Game log: `Player.log` (GSPro 4) or `output_log.txt` (before GSPro 4) | `%USERPROFILE%\AppData\LocalLow\GSPro\GSPro\` | Tailed read-only, every line stored verbatim, resumes from a byte offset | Everything: shots, ball flight, positions, lies, scores, putts, gimmes, round and hole boundaries |
 | `currentRound.dat` | same folder | Read-only copy each time GSPro rewrites it | GSPro's own per-shot records: player names, start/end surface, gimme/putt/holed flags |
 | `Settings.vgs` | same folder | Read-only copy each time it changes; only the `GameData` scalars are decoded | The round's rotation style and play mode, and each saved profile's name and handicap (`gspro_profiles`). The profiles also hold email addresses, an account ID and a GUID: those are decoded in passing but never returned or stored outside the raw copy, and `tests/scrub.py` blanks them in anything shared |
 | `GSPro.db` | same folder | Opened read-only (`mode=ro`), `Round` table only. The round file collector copies four columns (ID, course name, player name, creation time) into `raw_gspro_rounds` | Player 1's name for rounds nothing else names |
@@ -40,8 +40,8 @@ rangefinder, and taps on the on-screen concede buttons.
 | `LaunchExt Vars: sp .., el .., az .., ts .., sa .., cy .., id ..` | Ball speed, launch angles, spin, carry for each shot |
 | `LaunchExt - Putting Mode` | The shot is a putt |
 | `Force .. BallSpeed .. descent angle ..` | Bounce physics: the ball's speed at its first landing (not launch speed) |
-| `Using Material X` / `magnitude: .. \| material X \|` | First-bounce surface (the second is the only one in the Public Beta) |
-| `Roll dist ftX` | Roll, in feet (absent from the Public Beta) |
+| `Using Material X` / `magnitude: .. \| material X \|` | First-bounce surface (the second is the only one in GSPro 4) |
+| `Roll dist ftX` | Roll, in feet (absent from GSPro 4) |
 | `Data for selected player: X .. Y .. Z ..`, `Selecting shot for player: N` | Ball position at rest, and whose ball it is |
 | `Logging tdist: .. and ActiveGameGimmieDistance: ..` | Distance to the pin after the shot (metres) and the gimme radius |
 | `Ball and Pin on the same surface` | Ball on the green (auto-putt rounds) |

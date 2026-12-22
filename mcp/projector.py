@@ -22,7 +22,7 @@ sessions. Nothing else reads them; a run without the flag puts them back.
 
 Three processes run concurrently:
   collector.py       — release build log → raw_events
-  collector_beta.py  — Public Beta log   → raw_events_beta
+  collector_beta.py  — GSPro 4 log       → raw_events_beta
   projector.py       — both raw tables   → structured tables
   wire_collector.py  — Open Connect wire data (independent)
 """
@@ -436,7 +436,7 @@ RE_LAUNCH = re.compile(
 )
 RE_BALLSPEED = re.compile(r"BallSpeed ([\d.\-]+)")
 RE_MATERIAL = re.compile(r"Using Material (\w+)")
-# Public Beta drops the standalone "Using Material X" line; surface is still
+# GSPro 4 drops the standalone "Using Material X" line; surface is still
 # recoverable from the magnitude line that's always present.
 RE_MATERIAL_FALLBACK = re.compile(r"magnitude:.*?\|\s*material (\w+)\s*\|")
 RE_ROLL = re.compile(r"Roll dist ft([\d.\-]+)")
@@ -477,7 +477,7 @@ RE_GSPRO_VERSION = re.compile(r"^GSPro Version: (\S+)")
 # sitting on a tee box names the tee box the round is played from (context layer).
 RE_PLACEMENT = re.compile(r"Placement height adjust: .*Player XYZ ([\d.\-]+),([\d.\-]+),([\d.\-]+)")
 RE_END_ROUND_BUTTON = re.compile(r"End Round Button Click")
-# v4 / Public Beta: another round on the same course, with no course load. Logged
+# GSPro 4: another round on the same course, with no course load. Logged
 # only after "Round Is Complete" (the bot's next round; GSPro's own spelling).
 # Not "ResetCriticalRoundVaraibles", which fires on every round end and range load.
 RE_RESET_ROUND = re.compile(r"^\s*ResetRoundVaraibles\s*$")
@@ -886,7 +886,7 @@ def solve_pin(pts):
 
 
 def fill_hole_geometry(cur, conn, round_id):
-    """Tee and pin for holes the holes array did not give: v4 / Public Beta rounds
+    """Tee and pin for holes the holes array did not give: GSPro 4 rounds
     never log the array, and a release round ended by the End Round button or a
     crash gets none. Tee = where GSPro's own record of the hole's first shot starts
     (currentRound.dat: 0.0 m from the array's tee wherever both exist). Pin = the
@@ -968,7 +968,7 @@ def insert_shot(cur, conn, round_id, shot, event_ts=None):
         # (2026-09-15). Replace the placeholder with the real thing instead.
         if shot.get("launch_speed") is not None and exists[1] is None:
             cur.execute("DELETE FROM shots WHERE id=?", (exists[0],))
-        # A mulligan on v4 / the Public Beta: no "strokes: -1" line, the retake just
+        # A mulligan on GSPro 4: no "strokes: -1" line, the retake just
         # comes in at the same running score as the shot it replaces. A different
         # swing (launch data), straight after that player's last shot on the hole,
         # so not a re-logged copy. The replaced shot stays, flagged, as the release

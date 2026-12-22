@@ -18,7 +18,8 @@
 # GSPro's per-user data folder: output_log.txt / Player.log, GSPro.db,
 # currentRound.dat and Settings.vgs all live here.
 gspro_data = '~/AppData/LocalLow/GSPro/GSPro'
-# Installed courses (par from .gspcrse.csv / coursedetails.txt, geometry from .GKD).
+# Installed courses (par from .gspcrse.csv / coursedetails.txt, geometry from .GKD). GSPro's log says which folder
+# it loads courses from and that is the one read; this stands until a course has been loaded.
 gspro_courses = 'C:\GSProV1\Core\GSP\Courses'
 # Our database. Everything we capture lands here; it is never committed.
 db = 'mcp/gspro.sqlite'
