@@ -35,7 +35,7 @@ rangefinder, and taps on the on-screen concede buttons.
 | Line (abridged) | Gives |
 |---|---|
 | `Loading Course file ...Courses/<slug>/<slug>.gkd` | A round starting, and its course |
-| `DB Round Found: N` | A resumed saved round's ID |
+| `DB Round Found: N` | The picked course's saved round (logged whether or not it is resumed) |
 | `ActivePlayer: P currentHole: H strokes: S Previous Score: N` | Whose turn, the hole, the running score (auto-putts included) |
 | `LaunchExt Vars: sp .., el .., az .., ts .., sa .., cy .., id ..` | Ball speed, launch angles, spin, carry for each shot |
 | `LaunchExt - Putting Mode` | The shot is a putt |

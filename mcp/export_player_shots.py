@@ -31,7 +31,7 @@ import sim_config  # noqa: E402
 import synthetic  # noqa: E402
 
 M_TO_YD = 1.0936133
-SURFACES = {1: "Rough", 2: "Fairway", 3: "Deep Rough", 5: "Green", 11: "Sand", 12: "Fringe", 18: "Tee"}
+SURFACES = {1: "Rough", 2: "Fairway", 3: "Deep Rough", 5: "Green", 11: "Sand", 12: "Semi Rough", 18: "Tee"}
 SHORT_YD = 50   # a non-putt played from inside this is 'short' (chip / pitch)
 
 FIELDS = [

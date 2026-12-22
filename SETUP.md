@@ -160,7 +160,7 @@ Ask: which screen GSPro is on and its resolution; the GPU's make; where ffmpeg i
    `http://localhost:7482/health` says which screen was found (`output_note`) when it does not.
 
 The picture is the whole screen, so anything covering GSPro shows. With one screen, watch the TV tab
-on another device. Two screens of the same size cannot be told apart.
+on another device.
 
 ### Floor projection (`floor`)
 
