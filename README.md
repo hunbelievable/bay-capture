@@ -25,7 +25,7 @@ alongside you.
 
 | Source | Collector | What's in it |
 |---|---|---|
-| `output_log.txt` (release) / `Player.log` (Public Beta) | `mcp/collector.py` / `mcp/collector_beta.py` | Every line, verbatim: shots, ball flight, positions, lies, scores, putts, gimmes, round and hole boundaries |
+| `Player.log` (GSPro 4) / `output_log.txt` (before GSPro 4) | `mcp/collector_beta.py` / `mcp/collector.py` | Every line, verbatim: shots, ball flight, positions, lies, scores, putts, gimmes, round and hole boundaries |
 | `currentRound.dat`, `Settings.vgs` | `mcp/round_file_collector.py` | GSPro's own per-shot records (player names, start/end surfaces) and the round's rotation style |
 | The launch monitor's Open Connect link (optional) | `mcp/wire_collector.py` | Club speed and path, and GSPro's pre-shot club / lie / distance |
 | GSPro's screen (optional) | `mcp/hud_collector.py` | The ball-lie slope (UP/RIGHT) and the wind banner, which nothing else carries; read by glyph templates (`mcp/hud_read.py`), not OCR |

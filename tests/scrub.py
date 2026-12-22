@@ -10,7 +10,8 @@ the parser. What it replaces:
   GUIDs               -> 00000000-0000-4000-8000-000000000001, ... (GSPro user IDs)
   email addresses     -> player@example.com
   Windows user folder -> C:\\Users\\player
-  LAN addresses       -> 192.168.0.1 / 172.16.0.1
+  private addresses   -> 192.168.0.1, 172.16.0.1, 10.0.0.1, 100.64.0.1 (shared space, also
+                         Tailscale), 169.254.0.1, fd00::1, fe80::1: one per range
 
 Settings.vgs (.NET binary) holds every saved player profile, emails included. It
 is scrubbed structurally: every string value is blanked to the same length and
@@ -21,6 +22,7 @@ Nothing here is a guarantee. leaks() checks the output for every name it was
 told about plus the patterns above, and make_fixture.py refuses to write a
 fixture that fails it -- but read what you share.
 """
+import ipaddress
 import json
 import re
 import socket
@@ -35,7 +37,25 @@ _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:co
 _GUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 _SGT = re.compile(r'("SGTRefID"\s*:\s*)(\d+)')
 _USER_DIR = re.compile(r"([A-Za-z]:[\\/]+Users[\\/]+)([^\\/\s\"']+)", re.IGNORECASE)
-_LAN = re.compile(r"\b(?:192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
+
+# Every private range, with the address that stands in for it.
+_PRIVATE = [(ipaddress.ip_network(net), stand_in) for net, stand_in in (
+    ("192.168.0.0/16", "192.168.0.1"), ("172.16.0.0/12", "172.16.0.1"), ("10.0.0.0/8", "10.0.0.1"),
+    ("100.64.0.0/10", "100.64.0.1"), ("169.254.0.0/16", "169.254.0.1"),
+    ("fc00::/7", "fd00::1"), ("fe80::/10", "fe80::1"))]
+# Anything shaped like an address; _private() decides. Not part of a longer dotted number: a file
+# name's date and time (catalog_2026.10.23.18.49.30) is not an address.
+_IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)"
+                 r"|(?<![0-9A-Za-z:.])f[cde][0-9a-f]{2}:[0-9a-f:]*[0-9a-f](?![0-9A-Za-z:])", re.IGNORECASE)
+
+
+def _private(address):
+    """The stand-in for a private address, or None when it is public or not an address."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return None
+    return next((stand_in for net, stand_in in _PRIVATE if ip.version == net.version and ip in net), None)
 
 
 def _word(name):
@@ -68,7 +88,7 @@ class Scrubber:
         s = _GUID.sub(lambda m: self._guid(m.group()), s)
         s = _EMAIL.sub("player@example.com", s)
         s = _USER_DIR.sub(lambda m: m.group(1) + "player", s)
-        s = _LAN.sub(lambda m: "192.168.0.1" if m.group().startswith("192.") else "172.16.0.1", s)
+        s = _IP.sub(lambda m: _private(m.group()) or m.group(), s)
         for word in self.extra:
             if len(word) >= 4:
                 s = _word(word).sub("player", s)
@@ -105,11 +125,14 @@ class Scrubber:
         for n in sorted(self.watch - set(allow)):
             if len(n) >= 3 and _word(n).search(s):
                 found.append("name %r" % n)
-        for rx, label in ((_EMAIL, "email"), (_USER_DIR, "user folder"), (_LAN, "LAN address")):
+        for rx, label in ((_EMAIL, "email"), (_USER_DIR, "user folder")):
             for m in rx.finditer(s):
-                if m.group() not in ("player@example.com", "192.168.0.1", "172.16.0.1") and \
+                if m.group() != "player@example.com" and \
                         not (label == "user folder" and m.group(2) == "player"):
                     found.append("%s %r" % (label, m.group()))
+        for m in _IP.finditer(s):
+            if _private(m.group()) not in (None, m.group()):
+                found.append("private address %r" % m.group())
         for original in self.sgt:
             if original in s:
                 found.append("SGT id %s" % original)

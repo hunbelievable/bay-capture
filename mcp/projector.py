@@ -22,7 +22,7 @@ sessions. Nothing else reads them; a run without the flag puts them back.
 
 Three processes run concurrently:
   collector.py       — release build log → raw_events
-  collector_beta.py  — Public Beta log   → raw_events_beta
+  collector_beta.py  — GSPro 4 log       → raw_events_beta
   projector.py       — both raw tables   → structured tables
   wire_collector.py  — Open Connect wire data (independent)
 """
@@ -36,7 +36,7 @@ import sys
 import time
 import zlib
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for sim_config
 import host_names  # noqa: E402
@@ -217,7 +217,7 @@ CREATE TABLE IF NOT EXISTS projection_cursor_files (
 );
 
 -- GSPro's own per-shot records, from currentRound.dat snapshots. gspro_round_id is
--- GSPro.db's Round.ID, NOT the log's "DB Round Found" number; link to our shots
+-- GSPro.db's Round.ID, not always our rounds.round_id; link to our shots
 -- by course + hole + ball_speed (= shots.launch_speed). Positions/distances are metres.
 CREATE TABLE IF NOT EXISTS gspro_shots (
     shot_id TEXT PRIMARY KEY,
@@ -427,7 +427,8 @@ CREATE TABLE IF NOT EXISTS hole_pops (
 # Round) only its .gspcrse; reading .gkd alone filed that round under the ended one.
 # A course that ships as a Unity bundle (dpc_scottsdale_gsp, 2026-11-17) names only its
 # .unity3d: its online round was filed under the round before it.
-RE_COURSE = re.compile(r"Loading Course file .*Courses[/\\]([^/\\]+)[/\\][^/\\]+\.(?:gkd|gspcrse|unity3d)\s*$")
+# The course is the folder the file is in: GSPro's courses can be kept anywhere (D:\Golf), not only in "Courses".
+RE_COURSE = re.compile(r"Loading Course file .*[/\\]([^/\\]+)[/\\][^/\\]+\.(?:gkd|gspcrse|unity3d)\s*$")
 RE_ROUND_ID = re.compile(r"DB Round Found:\s*(\d+)")
 RE_LAUNCH = re.compile(
     r"LaunchExt Vars: sp ([\d.\-]+), el ([\d.\-]+), az ([\d.\-]+), "
@@ -435,7 +436,7 @@ RE_LAUNCH = re.compile(
 )
 RE_BALLSPEED = re.compile(r"BallSpeed ([\d.\-]+)")
 RE_MATERIAL = re.compile(r"Using Material (\w+)")
-# Public Beta drops the standalone "Using Material X" line; surface is still
+# GSPro 4 drops the standalone "Using Material X" line; surface is still
 # recoverable from the magnitude line that's always present.
 RE_MATERIAL_FALLBACK = re.compile(r"magnitude:.*?\|\s*material (\w+)\s*\|")
 RE_ROLL = re.compile(r"Roll dist ft([\d.\-]+)")
@@ -457,7 +458,7 @@ RE_TEAMMATE = re.compile(r"SelectShot Updating teammate score: player (\d+)")
 RE_PUTTING_MODE = re.compile(r"LaunchExt - Putting Mode")
 RE_CUP_DIST = re.compile(r"Distance to cup = (\d+)mm")
 RE_HOLE_OUT = re.compile(r"^Hole out !!!\s*$")
-RE_HOLE_OUT_VARIANT = re.compile(r"(Hole out .+!!!)")
+RE_HOLE_OUT_VARIANT = re.compile(r"(Hole out .+!!!|Dead Center pin hit Hole out)")  # the second has no "!!!"
 RE_ACTIVE_PLAYER = re.compile(
     r"ActivePlayer:\s*(\d+)\s+currentHole:\s*(\d+)\s+strokes:\s*(-?\d+)\s+Previous Score:\s*(-?\d+)"
 )
@@ -476,7 +477,7 @@ RE_GSPRO_VERSION = re.compile(r"^GSPro Version: (\S+)")
 # sitting on a tee box names the tee box the round is played from (context layer).
 RE_PLACEMENT = re.compile(r"Placement height adjust: .*Player XYZ ([\d.\-]+),([\d.\-]+),([\d.\-]+)")
 RE_END_ROUND_BUTTON = re.compile(r"End Round Button Click")
-# v4 / Public Beta: another round on the same course, with no course load. Logged
+# GSPro 4: another round on the same course, with no course load. Logged
 # only after "Round Is Complete" (the bot's next round; GSPro's own spelling).
 # Not "ResetCriticalRoundVaraibles", which fires on every round end and range load.
 RE_RESET_ROUND = re.compile(r"^\s*ResetRoundVaraibles\s*$")
@@ -885,7 +886,7 @@ def solve_pin(pts):
 
 
 def fill_hole_geometry(cur, conn, round_id):
-    """Tee and pin for holes the holes array did not give: v4 / Public Beta rounds
+    """Tee and pin for holes the holes array did not give: GSPro 4 rounds
     never log the array, and a release round ended by the End Round button or a
     crash gets none. Tee = where GSPro's own record of the hole's first shot starts
     (currentRound.dat: 0.0 m from the array's tee wherever both exist). Pin = the
@@ -967,7 +968,7 @@ def insert_shot(cur, conn, round_id, shot, event_ts=None):
         # (2026-09-15). Replace the placeholder with the real thing instead.
         if shot.get("launch_speed") is not None and exists[1] is None:
             cur.execute("DELETE FROM shots WHERE id=?", (exists[0],))
-        # A mulligan on v4 / the Public Beta: no "strokes: -1" line, the retake just
+        # A mulligan on GSPro 4: no "strokes: -1" line, the retake just
         # comes in at the same running score as the shot it replaces. A different
         # swing (launch data), straight after that player's last shot on the hole,
         # so not a re-logged copy. The replaced shot stays, flagged, as the release
@@ -1292,8 +1293,97 @@ def track_pops(line: str, state: dict, cur, conn, event_ts: str = None):
         conn.commit()
 
 
+def saved_round_known(cur, round_id, course) -> bool:
+    """Whether the copy of GSPro.db's Round table holds the saved round the log just named. Without it
+    (round_file_collector never ran) a new round cannot be told from a resumed one."""
+    return cur.execute("SELECT 1 FROM raw_gspro_rounds WHERE course = ? COLLATE NOCASE AND gspro_id = ? LIMIT 1",
+                       (course, round_id)).fetchone() is not None
+
+
+def _utc_second(ts: str, offset_s: int) -> str:
+    """An event time moved by offset_s, written the way raw_gspro_rounds.created_utc is."""
+    return (datetime.fromisoformat(ts) + timedelta(seconds=offset_s)).astimezone(timezone.utc).isoformat(
+        timespec="seconds")
+
+
+def open_gspro_round(state, cur, conn, new_round_id: int, started_at: str = None):
+    """Make GSPro's round new_round_id the one in play."""
+    if state["round_id"] is not None and state["round_id"] < 0:
+        leftover = cur.execute(
+            "SELECT COUNT(*) FROM shots WHERE round_id=?", (state["round_id"],)
+        ).fetchone()[0]
+        if leftover == 0:
+            cur.execute("DELETE FROM rounds WHERE round_id=?", (state["round_id"],))
+            cur.execute("DELETE FROM round_holes WHERE round_id=?", (state["round_id"],))
+            # what was set down before the real id was known belongs to the real round
+            cur.execute("UPDATE ball_placements SET round_id=? WHERE round_id=?",
+                        (new_round_id, state["round_id"]))
+            conn.commit()
+            print(f"[round_start] cleaned up empty phantom round_id={state['round_id']}")
+    elif (
+        state["round_id"] is not None
+        and state["round_id"] > 0
+        and state["round_id"] != new_round_id
+        and not state["round_ended"]
+    ):
+        # A real prior round is still open — close it before switching contexts.
+        # This happens when GSPro starts a new DB round without emitting a round-end
+        # event for the previous one (e.g. course change mid-session, or the round was
+        # abandoned and GSPro was relaunched).
+        open_check = cur.execute(
+            "SELECT ended_at FROM rounds WHERE round_id=?", (state["round_id"],)
+        ).fetchone()
+        if open_check and open_check[0] is None:
+            last_shot_ts = cur.execute(
+                "SELECT MAX(created_at) FROM shots WHERE round_id=?", (state["round_id"],)
+            ).fetchone()[0]
+            close_ts = last_shot_ts or now_iso()
+            cur.execute(
+                "UPDATE rounds SET ended_at=? WHERE round_id=?",
+                (close_ts, state["round_id"]),
+            )
+            conn.commit()
+            print(
+                f"[round_start] auto-closed orphan round_id={state['round_id']} "
+                f"ended_at={close_ts} (new round {new_round_id} starting)"
+            )
+    new_round_state(state, new_round_id)
+    start_round(cur, conn, state["round_id"], state["course_slug"], started_at,
+                state.get("gspro_version"))
+    print(f"[round_start] round_id={state['round_id']} course={state['course_slug']}")
+
+
+def settle_saved_round(line: str, state: dict, cur, conn, event_ts: str):
+    """After "DB Round Found: N": GSPro adds a Round row when a new round is started. A new row for
+    the course makes that row's ID the round; play with no new row is taken as the resume of N (no
+    resumed round has been captured yet). Picking another course drops the question. (Held in memory: a projector
+    restarted in between files the round under the one its course load opened.)"""
+    saved = state["saved_round"]
+    course = RE_COURSE.search(line)
+    if course and course.group(1).lower() != saved["course"].lower():
+        state["saved_round"] = None
+        return
+    if not event_ts:
+        return
+    # Rows no later than this line, so a replay decides as live play did.
+    new_id = cur.execute(
+        "SELECT MAX(gspro_id) FROM raw_gspro_rounds WHERE course = ? COLLATE NOCASE "
+        "AND created_utc BETWEEN ? AND ? AND gspro_id > ?",
+        (saved["course"], _utc_second(saved["at"], -2), _utc_second(event_ts, 2), saved["id"])).fetchone()[0]
+    playing = ("Shot Fired!" in line or RE_LAUNCH.search(line) or RE_ACTIVE_PLAYER.search(line)
+               or RE_PLACEMENT.search(line) or RE_ROUND_COMPLETE.search(line)
+               or RE_END_ROUND_BUTTON.search(line))
+    if new_id is None and not playing:
+        return
+    state["saved_round"] = None
+    flush_pending(state, cur, conn)
+    open_gspro_round(state, cur, conn, new_id if new_id is not None else saved["id"], saved["at"])
+
+
 def process_line(line: str, state: dict, cur, conn, event_ts: str = None):
     """Run one raw log line through the GSPro state machine."""
+    if state.get("saved_round"):
+        settle_saved_round(line, state, cur, conn, event_ts)
     track_prompt(line, state, cur, conn, event_ts)
     track_pops(line, state, cur, conn, event_ts)
 
@@ -1383,51 +1473,15 @@ def process_line(line: str, state: dict, cur, conn, event_ts: str = None):
         return
 
     if m := RE_ROUND_ID.search(line):
-        new_round_id = int(m.group(1))
+        saved_id = int(m.group(1))
         flush_pending(state, cur, conn)
-        if state["round_id"] is not None and state["round_id"] < 0:
-            leftover = cur.execute(
-                "SELECT COUNT(*) FROM shots WHERE round_id=?", (state["round_id"],)
-            ).fetchone()[0]
-            if leftover == 0:
-                cur.execute("DELETE FROM rounds WHERE round_id=?", (state["round_id"],))
-                cur.execute("DELETE FROM round_holes WHERE round_id=?", (state["round_id"],))
-                # what was set down before the real id was known belongs to the real round
-                cur.execute("UPDATE ball_placements SET round_id=? WHERE round_id=?",
-                            (new_round_id, state["round_id"]))
-                conn.commit()
-                print(f"[round_start] cleaned up empty phantom round_id={state['round_id']}")
-        elif (
-            state["round_id"] is not None
-            and state["round_id"] > 0
-            and state["round_id"] != new_round_id
-            and not state["round_ended"]
-        ):
-            # A real prior round is still open — close it before switching contexts.
-            # This happens when GSPro starts a new DB round without emitting a round-end
-            # event for the previous one (e.g. course change mid-session, or the round was
-            # abandoned and GSPro was relaunched).
-            open_check = cur.execute(
-                "SELECT ended_at FROM rounds WHERE round_id=?", (state["round_id"],)
-            ).fetchone()
-            if open_check and open_check[0] is None:
-                last_shot_ts = cur.execute(
-                    "SELECT MAX(created_at) FROM shots WHERE round_id=?", (state["round_id"],)
-                ).fetchone()[0]
-                close_ts = last_shot_ts or now_iso()
-                cur.execute(
-                    "UPDATE rounds SET ended_at=? WHERE round_id=?",
-                    (close_ts, state["round_id"]),
-                )
-                conn.commit()
-                print(
-                    f"[round_start] auto-closed orphan round_id={state['round_id']} "
-                    f"ended_at={close_ts} (new round {new_round_id} starting)"
-                )
-        new_round_state(state, new_round_id)
-        start_round(cur, conn, state["round_id"], state["course_slug"], event_ts,
-                    state.get("gspro_version"))
-        print(f"[round_start] round_id={state['round_id']} course={state['course_slug']}")
+        state["saved_round"] = None
+        if event_ts and state["course_slug"] and saved_round_known(cur, saved_id, state["course_slug"]):
+            # GSPro logs this as soon as a course with a saved round is picked, whether that round is
+            # then resumed or a new one started: wait to see which (settle_saved_round).
+            state["saved_round"] = {"id": saved_id, "at": event_ts, "course": state["course_slug"]}
+        else:
+            open_gspro_round(state, cur, conn, saved_id, event_ts)
         return
 
     if RE_HOLES_ARRAY.match(line):

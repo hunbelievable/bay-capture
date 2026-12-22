@@ -240,9 +240,9 @@ def get_course_friendly_name(round_id):
 
 # GSPro's surface codes in currentRound.dat, decoded by cross-checking its
 # StartingSurface against the log's "Penalty Surface TVGxxx" lines, putts and
-# hole-outs (round 358, 2026-09-11). Unknown codes deliberately show nothing.
+# hole-outs. Unknown codes deliberately show nothing.
 SURFACE_CODES = {1: "Rough", 2: "Fairway", 3: "Deep Rough", 5: "Green",
-                 11: "Sand", 12: "Fringe", 18: "Tee"}
+                 11: "Sand", 12: "Semi Rough", 18: "Tee"}
 
 
 def gspro_lie(cur, rid, course_slug, shot):

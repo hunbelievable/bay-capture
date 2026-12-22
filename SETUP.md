@@ -81,7 +81,9 @@ is not the Python you meant (for example, a different install than the one you t
    serve it (the API on port 7496, the pages on 7495). Run them in two windows and open
    `http://localhost:7495/history`. Stop each with Ctrl+C. It touches nothing of GSPro's or yours: it writes only to `local/demo` in this repo (git-ignored).
 
-3. **Find the course folder.** Ask the owner to load any course in GSPro once. Then:
+3. **Check the course folder.** The course collector finds it by itself from GSPro's log, once a course has been
+   loaded. The health panel's "Course file collector" line says which folder it reads, and warns when it is missing.
+   Setting it as well keeps the first session right. Ask the owner to load any course in GSPro once. Then:
 
    ```powershell
    Select-String -Path "$env:USERPROFILE\AppData\LocalLow\GSPro\GSPro\Player.log" -Pattern "Loading Course file" | Select-Object -Last 1
@@ -135,9 +137,11 @@ The first run also captures GSPro's previous log, so a round from it may appear 
 ## Adding features
 
 First clone the feature's repo (the table above) beside the others, as in basic setup step 1, for
-example `git clone https://github.com/hunbelievable/bay-tv` from the parent folder. Then add the
-service key to `[services] enabled` in `bay-ops\config.toml`, writing the whole list. The
-default list is in `bay-ops\config.example.toml`. Each feature repo's port is already in that file.
+example `git clone https://github.com/hunbelievable/bay-tv` from the parent folder. Follow
+the feature's steps below, then turn it on in the health panel, under **Features**: it starts at once if a session is
+running, and is remembered. Each feature repo's port is already in `bay-ops\config.example.toml`.
+
+Without the panel, write the whole service list, with the feature's key added, in `bay-ops\config.toml`:
 
 ```toml
 [services]
@@ -160,7 +164,7 @@ Ask: which screen GSPro is on and its resolution; the GPU's make; where ffmpeg i
    `http://localhost:7482/health` says which screen was found (`output_note`) when it does not.
 
 The picture is the whole screen, so anything covering GSPro shows. With one screen, watch the TV tab
-on another device. Two screens of the same size cannot be told apart.
+on another device.
 
 ### Floor projection (`floor`)
 
