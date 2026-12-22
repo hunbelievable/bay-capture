@@ -137,9 +137,11 @@ The first run also captures GSPro's previous log, so a round from it may appear 
 ## Adding features
 
 First clone the feature's repo (the table above) beside the others, as in basic setup step 1, for
-example `git clone https://github.com/hunbelievable/bay-tv` from the parent folder. Then add the
-service key to `[services] enabled` in `bay-ops\config.toml`, writing the whole list. The
-default list is in `bay-ops\config.example.toml`. Each feature repo's port is already in that file.
+example `git clone https://github.com/hunbelievable/bay-tv` from the parent folder. Follow
+the feature's steps below, then turn it on in the health panel, under **Features**: it starts at once if a session is
+running, and is remembered. Each feature repo's port is already in `bay-ops\config.example.toml`.
+
+Without the panel, write the whole service list, with the feature's key added, in `bay-ops\config.toml`:
 
 ```toml
 [services]
