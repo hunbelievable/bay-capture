@@ -248,7 +248,7 @@ def main():
         "snapshots": ("all" if args.all_snapshots else "last currentRound.dat per round")
                      + ("" if args.full_flight else "; " + THIN_NOTE),
         "captured": [started, ended],
-        "scrubbed": "tests/scrub.py -- names, SGT IDs, GUIDs, emails, user folders, LAN addresses",
+        "scrubbed": "tests/scrub.py -- names, SGT IDs, GUIDs, emails, user folders, private addresses",
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print("wrote %s: %d lines (%d dropped), %d round-file snapshots, %d players"
