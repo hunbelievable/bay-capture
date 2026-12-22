@@ -427,7 +427,8 @@ CREATE TABLE IF NOT EXISTS hole_pops (
 # Round) only its .gspcrse; reading .gkd alone filed that round under the ended one.
 # A course that ships as a Unity bundle (dpc_scottsdale_gsp, 2026-11-17) names only its
 # .unity3d: its online round was filed under the round before it.
-RE_COURSE = re.compile(r"Loading Course file .*Courses[/\\]([^/\\]+)[/\\][^/\\]+\.(?:gkd|gspcrse|unity3d)\s*$")
+# The course is the folder the file is in: GSPro's courses can be kept anywhere (D:\Golf), not only in "Courses".
+RE_COURSE = re.compile(r"Loading Course file .*[/\\]([^/\\]+)[/\\][^/\\]+\.(?:gkd|gspcrse|unity3d)\s*$")
 RE_ROUND_ID = re.compile(r"DB Round Found:\s*(\d+)")
 RE_LAUNCH = re.compile(
     r"LaunchExt Vars: sp ([\d.\-]+), el ([\d.\-]+), az ([\d.\-]+), "

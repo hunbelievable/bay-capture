@@ -91,5 +91,21 @@ class SavedRound(unittest.TestCase):
         self.assertEqual(self.state["round_id"], SAVED)
 
 
+class CourseFolder(unittest.TestCase):
+    def course(self, path):
+        m = projector.RE_COURSE.search("Loading Course file " + path)
+        return m and m.group(1)
+
+    def test_a_course_is_known_wherever_the_courses_are_kept(self):
+        for path in (r"C:\GSProV1\Core\GSP\Courses/alpha_hd/alpha_hd.gkd", r"D:\GSpro_Courses/alpha_hd/alpha_hd.gspcrse",
+                     r"D:\Golf/alpha_hd/alpha_hd.gkd", r"D:\courses\alpha_hd\alpha_hd.unity3d",
+                     r"E:\My Golf Files/alpha_hd/alpha_hd.gkd", r"E:/alpha_hd/alpha_hd.gkd"):
+            self.assertEqual(self.course(path), "alpha_hd", path)
+
+    def test_other_files_name_no_course(self):
+        self.assertIsNone(self.course(r"D:\Golf/alpha_hd/readme.txt"))
+        self.assertIsNone(self.course("x"))
+
+
 if __name__ == "__main__":
     unittest.main()
